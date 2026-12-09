@@ -1,0 +1,55 @@
+RewriteEngine On
+Options -Indexes
+
+# Block direct HTTP access to sensitive/hidden files
+<FilesMatch "^\.env|\.git|package(-lock)?\.json$|server\.js$">
+  Require all denied
+</FilesMatch>
+
+# 1. Force HTTPS (works cleanly behind reverse proxies/SSL too)
+RewriteCond %{HTTPS} off [OR]
+RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# Do not rewrite API or uploaded files
+RewriteRule ^(api|uploads)/ - [L]
+
+# 2. Redirect index.html (and /folder/index.html) to clean directory path
+RewriteCond %{THE_REQUEST} \s/+(.*/)?index\.html[\s?] [NC]
+RewriteRule ^ /%1 [R=301,L,NE]
+
+# 3. Redirect explicit .html requests to trailing-slash URL
+RewriteCond %{THE_REQUEST} \s/+(.+?)\.html[\s?] [NC]
+RewriteRule ^ /%1/ [R=301,L,NE]
+
+# 4. Enforce trailing slash on existing directories
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteCond %{REQUEST_URI} !/$
+RewriteRule ^(.+)$ /$1/ [R=301,L]
+
+# 5. Internally serve matching .html file for clean trailing-slash URLs (if file exists)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_URI} ^(.+)/$
+RewriteCond %{DOCUMENT_ROOT}%1.html -f
+RewriteRule ^(.+)/$ $1.html [L]
+
+# 6. Custom 404 Error Page
+ErrorDocument 404 /404.html
+
+# 7. Gzip / Deflate Compression for PageSpeed
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css application/javascript application/x-javascript application/json image/svg+xml
+</IfModule>
+
+# 8. Browser Caching (1 Year for Images/Fonts, 1 Month for CSS/JS)
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType image/webp "access plus 1 year"
+  ExpiresByType image/png "access plus 1 year"
+  ExpiresByType image/jpeg "access plus 1 year"
+  ExpiresByType image/svg+xml "access plus 1 year"
+  ExpiresByType font/woff2 "access plus 1 year"
+  ExpiresByType text/css "access plus 1 month"
+  ExpiresByType application/javascript "access plus 1 month"
+</IfModule>
